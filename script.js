@@ -1,10 +1,11 @@
+const API_URL = "http://127.0.0.1:8000";
+
 const input = document.getElementById("task-input");
 const addButton = document.getElementById("add-button");
 const taskList = document.getElementById("task-list");
 const errorMessage = document.getElementById("error-message");
 
 let tasks = [];
-let nextId = 1;
 
 function render() {
   taskList.innerHTML = "";
@@ -40,22 +41,34 @@ function render() {
   });
 }
 
-function addTask() {
+async function addTask() {
   const text = input.value.trim();
 
   if (text === "") {
     return;
   }
 
-  tasks.push({
-    id: nextId,
-    text: text,
-    done: false,
-  });
+  try {
+    errorMessage.textContent = "";
 
-  nextId++;
-  input.value = "";
-  render();
+    const response = await fetch(API_URL + "/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text }),
+    });
+
+    if (!response.ok) {
+      throw new Error("Сервер ответил ошибкой: " + response.status);
+    }
+
+    const newTask = await response.json();
+    tasks.push(newTask);
+    input.value = "";
+    render();
+  } catch (error) {
+    console.error("Не удалось добавить задачу:", error);
+    errorMessage.textContent = "Не удалось добавить задачу.";
+  }
 }
 
 addButton.addEventListener("click", addTask);
@@ -68,30 +81,19 @@ input.addEventListener("keydown", function (event) {
 
 async function loadTasks() {
   try {
-    errorMessage.textContent = ""; // очищаем старую ошибку перед запросом
+    errorMessage.textContent = "";
 
-    const response = await fetch("http://127.0.0.1:8000/tasks");
+    const response = await fetch(API_URL + "/tasks");
 
     if (!response.ok) {
       throw new Error("Сервер ответил ошибкой: " + response.status);
     }
 
-    const data = await response.json();
-    console.log(data);
-
-    tasks = data;
-
-    if (tasks.length > 0) {
-      const maxId = Math.max(...tasks.map(function (t) {
-        return t.id;
-      }));
-      nextId = maxId + 1;
-    }
-
+    tasks = await response.json();
     render();
   } catch (error) {
     console.error("Не удалось загрузить задачи:", error);
-    errorMessage.textContent = "Не удалось загрузить задачи. Проверьте подключение к интернету.";
+    errorMessage.textContent = "Не удалось загрузить задачи. Сервер не отвечает.";
   }
 }
 
