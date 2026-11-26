@@ -7,6 +7,28 @@ const errorMessage = document.getElementById("error-message");
 
 let tasks = [];
 
+
+async function deleteTask(taskId) {
+  try {
+    errorMessage.textContent = "";
+
+    const response = await fetch(API_URL + "/tasks/" + taskId, { method: "DELETE" });
+
+    if (!response.ok) {
+      throw new Error("Сервер ответил ошибкой: " + response.status);
+    }
+
+    tasks = tasks.filter(function (t) {
+      return t.id !== taskId;
+    });
+    render();
+  } catch (error) {
+    console.error("Не удалось удалить задачу:", error);
+    errorMessage.textContent = "Не удалось удалить задачу.";
+  }
+}
+
+
 function render() {
   taskList.innerHTML = "";
 
@@ -18,9 +40,27 @@ function render() {
       li.classList.add("done");
     }
 
-    li.addEventListener("click", function () {
-      task.done = !task.done;
-      render();
+        li.addEventListener("click", async function () {
+      try {
+        errorMessage.textContent = "";
+
+        const response = await fetch(API_URL + "/tasks/" + task.id, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ done: !task.done }),
+        });
+
+        if (!response.ok) {
+          throw new Error("Сервер ответил ошибкой: " + response.status);
+        }
+
+        const updatedTask = await response.json();
+        task.done = updatedTask.done;
+        render();
+      } catch (error) {
+        console.error("Не удалось обновить задачу:", error);
+        errorMessage.textContent = "Не удалось обновить задачу.";
+      }
     });
 
     const deleteBtn = document.createElement("button");
@@ -30,10 +70,7 @@ function render() {
     deleteBtn.addEventListener("click", function (event) {
       event.stopPropagation();
 
-      tasks = tasks.filter(function (t) {
-        return t.id !== task.id;
-      });
-      render();
+      deleteTask(task.id);
     });
 
     li.appendChild(deleteBtn);
